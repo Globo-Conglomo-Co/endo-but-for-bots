@@ -50,7 +50,7 @@ const randomBytes = length =>
   cryptoPower.getRandomValues(new Uint8Array(length));
 const powers = harden({
   random: harden({ randomBytes }),
-  logging: makeLogPowers({ log: trace, info: trace, error: trace }),
+  logging: makeLogPowers({ log: trace, info: () => {}, error: trace }),
 });
 
 /** @type {{ deliver: (bytes: Uint8Array) => void } | undefined} */
@@ -69,13 +69,21 @@ const dispatch = json => {
       workerId: message.workerId,
       debugLabel: message.debugLabel,
       send: frame => send(JSON.stringify({ t: 'f', b64: encodeBase64(frame) })),
-    }).then(readyPeer => {
-      peer = readyPeer;
-      for (const frame of pendingFrames) {
-        peer.deliver(frame);
-      }
-      pendingFrames.length = 0;
-    });
+    }).then(
+      readyPeer => {
+        peer = readyPeer;
+        for (const frame of pendingFrames) {
+          peer.deliver(frame);
+        }
+        pendingFrames.length = 0;
+      },
+      err => {
+        trace(
+          'BOOT_FAILED:',
+          err instanceof Error ? `${err.name}: ${err.message}\n${err.stack}` : String(err),
+        );
+      },
+    );
     return;
   }
   if (message.t === 'f') {

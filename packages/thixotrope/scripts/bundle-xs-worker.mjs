@@ -64,12 +64,17 @@ const packageDependenciesHook = ({ canonicalName, dependencies }) => {
 // polyfills and `lockdown()`; the worker bundle's own shim import
 // detect-then-skips on the installed `sliceToImmutable`.
 const polyfillsPath = path.join(xsnapSrcDir, 'polyfills.js');
-const immutableShimPath = path.resolve(
-  dirname,
-  '../src/ironhorse/boot-immutable-arraybuffer-xs.js.txt',
+const immutableShimBundle = await makeBundle(
+  readPowers,
+  import.meta.resolve('@endo/immutable-arraybuffer/shim.js'),
+  { packageDependenciesHook },
 );
 const bootScript = `${fs.readFileSync(polyfillsPath, 'utf8')}
-${fs.readFileSync(immutableShimPath, 'utf8')}
+// @endo/immutable-arraybuffer/shim.js, bundled inside a function wrapper so XS
+// 17.9 parser directive state starts fresh after polyfills' arrow functions.
+;(function () {
+${immutableShimBundle};
+})();
 // XS native Hardened JavaScript: freeze the shared intrinsics so
 // guest compartments cannot communicate or interfere through them.
 lockdown();
